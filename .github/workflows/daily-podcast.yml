@@ -1,0 +1,132 @@
+name: Daily Commute Podcast (6:00 AM PT)
+
+on:
+  schedule:
+    # Off-peak :47 minute avoids top-of-hour GitHub Actions queue spikes so episodes
+    # finish well before 6:30 AM Pacific Time.
+    # Dual UTC cron covers both PDT (UTC-7 -> 12:47 UTC = 5:47 AM PDT)
+    # and PST (UTC-8 -> 13:47 UTC = 5:47 AM PST); the timezone guard below skips the
+    # off-season trigger automatically.
+    - cron: "47 12 * * *"
+    - cron: "47 13 * * *"
+  workflow_dispatch:
+    inputs:
+      title:
+        description: "Optional custom episode title"
+        required: false
+        default: ""
+      dry_run:
+        description: "Compile digest without calling NotebookLM or publishing"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: daily-commute-podcast
+  cancel-in-progress: false
+
+jobs:
+  generate-podcast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Check Pacific Time schedule window (DST guard)
+        id: tz_guard
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+        shell: python
+        run: |
+          import os
+          from datetime import datetime, timedelta
+          from zoneinfo import ZoneInfo
+
+          event = os.environ.get("EVENT_NAME", "")
+          schedule = os.environ.get("EVENT_SCHEDULE", "")
+          now_pt = datetime.now(ZoneInfo("America/Los_Angeles"))
+          is_dst = now_pt.utcoffset() == timedelta(hours=-7)
+          expected_schedule = "47 12 * * *" if is_dst else "47 13 * * *"
+
+          print(
+              f"Current Pacific Time: {now_pt.isoformat()} "
+              f"(is_dst={is_dst}, event={event}, schedule={schedule!r}, expected={expected_schedule!r})"
+          )
+
+          # Always run on manual dispatch; for cron, match exact active DST schedule
+          # (immune to GitHub Actions runner queue delays).
+          should_run = event != "schedule" or schedule == expected_schedule
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"should_run={'true' if should_run else 'false'}\n")
+
+      - name: Skip off-season DST cron tick
+        if: steps.tz_guard.outputs.should_run != 'true'
+        run: echo "Outside 5:xx AM Pacific Time window (DST offset tick); skipping cleanly."
+
+      - name: Checkout repository
+        if: steps.tz_guard.outputs.should_run == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        if: steps.tz_guard.outputs.should_run == 'true'
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install podcast-generator with S3/R2 support
+        if: steps.tz_guard.outputs.should_run == 'true'
+        run: |
+          uv venv
+          uv pip install -e ".[s3]"
+
+      - name: Bootstrap NotebookLM credentials
+        if: steps.tz_guard.outputs.should_run == 'true'
+        env:
+          NOTEBOOKLM_MASTER_TOKEN_JSON: ${{ secrets.NOTEBOOKLM_MASTER_TOKEN_JSON }}
+          NOTEBOOKLM_AUTH_JSON: ${{ secrets.NOTEBOOKLM_AUTH_JSON }}
+        run: |
+          set -euo pipefail
+          PROFILE_DIR="$HOME/.notebooklm/profiles/default"
+          mkdir -p "$PROFILE_DIR"
+          chmod 700 "$HOME/.notebooklm" "$HOME/.notebooklm/profiles" "$PROFILE_DIR"
+
+          if [ -n "${NOTEBOOKLM_MASTER_TOKEN_JSON:-}" ]; then
+            printf '%s' "$NOTEBOOKLM_MASTER_TOKEN_JSON" > "$PROFILE_DIR/master_token.json"
+            chmod 600 "$PROFILE_DIR/master_token.json"
+            unset NOTEBOOKLM_MASTER_TOKEN_JSON
+            .venv/bin/notebooklm auth refresh
+          elif [ -n "${NOTEBOOKLM_AUTH_JSON:-}" ]; then
+            printf '%s' "$NOTEBOOKLM_AUTH_JSON" > "$PROFILE_DIR/storage_state.json"
+            chmod 600 "$PROFILE_DIR/storage_state.json"
+            unset NOTEBOOKLM_AUTH_JSON
+          else
+            echo "::error::Set NOTEBOOKLM_MASTER_TOKEN_JSON (recommended) or NOTEBOOKLM_AUTH_JSON in GitHub Secrets."
+            exit 1
+          fi
+
+          .venv/bin/notebooklm auth check --test
+
+      - name: Run daily bookmark-to-podcast pipeline
+        if: steps.tz_guard.outputs.should_run == 'true'
+        env:
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          PODCAST_BASE_URL: ${{ secrets.PODCAST_BASE_URL }}
+          PODCAST_FEED_TOKEN: ${{ secrets.PODCAST_FEED_TOKEN }}
+          PUBLISHER_BACKEND: s3
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_STATE_BUCKET: ${{ secrets.S3_STATE_BUCKET }}
+          S3_ENDPOINT_URL: ${{ secrets.S3_ENDPOINT_URL }}
+          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          S3_REGION: auto
+        run: |
+          set -euo pipefail
+          ARGS=(run --sync-state)
+          if [ -n "${{ inputs.title }}" ]; then
+            ARGS+=(--title "${{ inputs.title }}")
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          .venv/bin/podcast-gen "${ARGS[@]}"
