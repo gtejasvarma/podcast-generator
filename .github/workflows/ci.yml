@@ -15,6 +15,6 @@ jobs:
           python-version: "3.12"
       - name: Install and run tests
         run: |
-          uv venv
+          uv venv --clear
           uv pip install -e ".[dev]"
           .venv/bin/pytest -v

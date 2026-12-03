@@ -76,7 +76,7 @@ jobs:
       - name: Install podcast-generator with S3/R2 support
         if: steps.tz_guard.outputs.should_run == 'true'
         run: |
-          uv venv
+          uv venv --clear
           uv pip install -e ".[s3]"
 
       - name: Bootstrap NotebookLM credentials
