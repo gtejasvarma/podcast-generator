@@ -93,12 +93,12 @@ jobs:
           if [ -n "${NOTEBOOKLM_MASTER_TOKEN_JSON:-}" ]; then
             printf '%s' "$NOTEBOOKLM_MASTER_TOKEN_JSON" > "$PROFILE_DIR/master_token.json"
             chmod 600 "$PROFILE_DIR/master_token.json"
-            unset NOTEBOOKLM_MASTER_TOKEN_JSON
+            unset NOTEBOOKLM_MASTER_TOKEN_JSON NOTEBOOKLM_AUTH_JSON
             .venv/bin/notebooklm auth refresh
           elif [ -n "${NOTEBOOKLM_AUTH_JSON:-}" ]; then
             printf '%s' "$NOTEBOOKLM_AUTH_JSON" > "$PROFILE_DIR/storage_state.json"
             chmod 600 "$PROFILE_DIR/storage_state.json"
-            unset NOTEBOOKLM_AUTH_JSON
+            unset NOTEBOOKLM_AUTH_JSON NOTEBOOKLM_MASTER_TOKEN_JSON
           else
             echo "::error::Set NOTEBOOKLM_MASTER_TOKEN_JSON (recommended) or NOTEBOOKLM_AUTH_JSON in GitHub Secrets."
             exit 1
