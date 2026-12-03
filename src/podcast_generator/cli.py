@@ -6,6 +6,7 @@ import asyncio
 import secrets
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import click
@@ -120,6 +121,12 @@ def auth_twitter(ctx: click.Context, no_browser: bool) -> None:
     help="Google account email (used with --master-token).",
 )
 @click.option(
+    "--browser",
+    type=click.Choice(["chromium", "chrome", "msedge"]),
+    default=None,
+    help="Browser to use for interactive login (try 'chrome' on macOS if Chromium crashes).",
+)
+@click.option(
     "--browser-cookies",
     default=None,
     help="Optional browser name (e.g. chrome, firefox) for headless cookie import.",
@@ -128,20 +135,28 @@ def auth_twitter(ctx: click.Context, no_browser: bool) -> None:
 def auth_notebooklm(
     master_token: bool,
     account: str | None,
+    browser: str | None,
     browser_cookies: str | None,
     check: bool,
 ) -> None:
     """Authenticate NotebookLM via notebooklm-py (`notebooklm login` / `auth check`)."""
+    sibling = Path(sys.executable).parent / "notebooklm"
+    notebooklm_bin = str(sibling) if sibling.exists() else (shutil.which("notebooklm") or "notebooklm")
+
     if check:
-        cmd = ["notebooklm", "auth", "check", "--test"]
+        cmd = [notebooklm_bin, "auth", "check", "--test"]
     elif master_token:
-        cmd = ["notebooklm", "login", "--master-token"]
+        cmd = [notebooklm_bin, "login", "--master-token"]
         if account:
             cmd.extend(["--account", account])
+        if browser:
+            cmd.extend(["--browser", browser])
     elif browser_cookies:
-        cmd = ["notebooklm", "login", "--browser-cookies", browser_cookies]
+        cmd = [notebooklm_bin, "login", "--browser-cookies", browser_cookies]
     else:
-        cmd = ["notebooklm", "login"]
+        cmd = [notebooklm_bin, "login"]
+        if browser:
+            cmd.extend(["--browser", browser])
 
     console.print(f"Running: [bold]{' '.join(cmd)}[/bold]")
     result = subprocess.run(cmd, check=False)
@@ -149,7 +164,7 @@ def auth_notebooklm(
         raise click.ClickException(
             f"NotebookLM command failed (exit {result.returncode}). "
             "If browser login is required, install browser extras: "
-            "uv pip install 'podcast-generator[browser]' && playwright install chromium"
+            "uv pip install -e '.[browser]' && playwright install chromium"
         )
 
 
