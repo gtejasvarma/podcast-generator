@@ -28,6 +28,24 @@ DEFAULT_HEADERS = {
 }
 
 
+def _is_youtube_video_url(parsed: urllib.parse.ParseResult) -> bool:
+    """Return True only when a YouTube URL points to an individual video."""
+    host = (parsed.hostname or "").lower()
+    path_parts = [part for part in parsed.path.split("/") if part]
+
+    if host == "youtu.be":
+        return len(path_parts) >= 1 and bool(path_parts[0])
+
+    if host in YOUTUBE_HOSTS:
+        if path_parts and path_parts[0] == "watch":
+            qs = urllib.parse.parse_qs(parsed.query)
+            return bool((qs.get("v") or [""])[0].strip())
+        if len(path_parts) >= 2 and path_parts[0] in {"shorts", "live", "embed"}:
+            return bool(path_parts[1])
+
+    return False
+
+
 def classify_url(url: str) -> str:
     """Classify a URL into youtube | pdf | x_post | article."""
     parsed = urllib.parse.urlparse(url)
@@ -35,7 +53,7 @@ def classify_url(url: str) -> str:
     path = parsed.path.lower()
 
     if host in YOUTUBE_HOSTS:
-        return "youtube"
+        return "youtube" if _is_youtube_video_url(parsed) else "other"
     if host in X_HOSTS:
         return "x_post"
     if path.endswith(".pdf"):
@@ -92,8 +110,8 @@ class ContentEnricher:
         target_url = link.canonical_url
         link.content_type = classify_url(target_url)
 
-        # Skip fetching YouTube (NotebookLM parses transcripts natively), X posts, or already-extracted links
-        if link.content_type in {"youtube", "x_post", "pdf"} or link.extracted_text:
+        # Skip fetching YouTube (NotebookLM parses transcripts natively), X posts, PDFs, or non-article links
+        if link.content_type in {"youtube", "x_post", "pdf", "other"} or link.extracted_text:
             return
 
         async with semaphore:
@@ -103,7 +121,7 @@ class ContentEnricher:
                 if final_url:
                     link.expanded_url = final_url
                     link.content_type = classify_url(final_url)
-                if link.content_type in {"youtube", "x_post", "pdf"}:
+                if link.content_type in {"youtube", "x_post", "pdf", "other"}:
                     return
                 if resp.status_code >= 400:
                     link.fetch_error = f"HTTP {resp.status_code}"

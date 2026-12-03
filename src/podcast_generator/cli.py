@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import secrets
 import shutil
 import subprocess
@@ -22,7 +23,20 @@ from podcast_generator.sources.twitter_oauth import TwitterOAuthClient
 from podcast_generator.storage.remote_state import S3StateSync
 from podcast_generator.storage.state import StateStore
 
-console = Console()
+console = Console(soft_wrap=True)
+
+
+def _is_ci() -> bool:
+    return os.getenv("GITHUB_ACTIONS") == "true" or os.getenv("CI") == "true"
+
+
+def _display_url(url: str | None, feed_token: str) -> str:
+    """Format a feed or audio URL for console output, redacting the secret token in CI."""
+    if not url:
+        return ""
+    if _is_ci() and feed_token:
+        return url.replace(feed_token, "<redacted>")
+    return url
 
 
 def _load(ctx: click.Context) -> AppConfig:
@@ -236,7 +250,10 @@ def publish_cmd(ctx: click.Context) -> None:
     cfg = _load(ctx)
     pipeline = PodcastPipeline(cfg)
     feed_url = pipeline.publish_feed()
-    console.print(f"[green]Published private RSS feed:[/green] {feed_url}")
+    console.print(
+        f"[green]Published private RSS feed:[/green] "
+        f"{_display_url(feed_url, cfg.podcast.feed_token)}"
+    )
 
 
 @cli.command("run")
@@ -317,8 +334,8 @@ def run_cmd(
         f"[green]Episode published![/green]\n"
         f"  Title:    {result.episode.title}\n"
         f"  Duration: {format_itunes_duration(result.episode.duration_seconds)}\n"
-        f"  Audio:    {result.episode.audio_url}\n"
-        f"  RSS Feed: {result.feed_url}"
+        f"  Audio:    {_display_url(result.episode.audio_url, cfg.podcast.feed_token)}\n"
+        f"  RSS Feed: {_display_url(result.feed_url, cfg.podcast.feed_token)}"
     )
 
 
@@ -389,7 +406,9 @@ def status_cmd(ctx: click.Context) -> None:
     episodes = store.list_episodes()
 
     console.print(f"[bold]Database:[/bold] {cfg.db_path}")
-    console.print(f"[bold]Feed URL:[/bold] {cfg.feed_url}")
+    console.print(
+        f"[bold]Feed URL:[/bold] {_display_url(cfg.feed_url, cfg.podcast.feed_token)}"
+    )
     if token:
         exp = "expired (will auto-refresh)" if token.is_expired() else "valid"
         who = f"@{token.username}" if token.username else (token.user_id or "authenticated")

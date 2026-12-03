@@ -25,6 +25,9 @@ concurrency:
   group: daily-commute-podcast
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   generate-podcast:
     runs-on: ubuntu-latest
@@ -94,7 +97,7 @@ jobs:
             printf '%s' "$NOTEBOOKLM_MASTER_TOKEN_JSON" > "$PROFILE_DIR/master_token.json"
             chmod 600 "$PROFILE_DIR/master_token.json"
             unset NOTEBOOKLM_MASTER_TOKEN_JSON NOTEBOOKLM_AUTH_JSON
-            .venv/bin/notebooklm auth refresh
+            .venv/bin/notebooklm auth refresh >/dev/null
           elif [ -n "${NOTEBOOKLM_AUTH_JSON:-}" ]; then
             printf '%s' "$NOTEBOOKLM_AUTH_JSON" > "$PROFILE_DIR/storage_state.json"
             chmod 600 "$PROFILE_DIR/storage_state.json"
@@ -104,7 +107,12 @@ jobs:
             exit 1
           fi
 
-          .venv/bin/notebooklm auth check --test
+          # Suppress stdout so account email and cookie metadata are not printed to public workflow logs
+          if ! .venv/bin/notebooklm auth check --test >/dev/null 2>&1; then
+            echo "::error::NotebookLM authentication check failed. Re-mint NOTEBOOKLM_MASTER_TOKEN_JSON."
+            exit 1
+          fi
+          echo "NotebookLM authentication verified."
 
       - name: Run daily bookmark-to-podcast pipeline
         if: steps.tz_guard.outputs.should_run == 'true'

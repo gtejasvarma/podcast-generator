@@ -14,7 +14,6 @@ dependencies = [
     "mutagen>=1.47.0",
     "notebooklm-py[headless]>=0.8.6",
     "pydantic>=2.10.0",
-    "pydantic-settings>=2.7.0",
     "python-dotenv>=1.0.0",
     "pyyaml>=6.0.2",
     "rich>=13.9.0",

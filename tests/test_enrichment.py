@@ -13,6 +13,10 @@ from podcast_generator.models import BookmarkItem, ExtractedLink
 def test_classify_url():
     assert classify_url("https://www.youtube.com/watch?v=abc123") == "youtube"
     assert classify_url("https://youtu.be/abc123") == "youtube"
+    assert classify_url("https://www.youtube.com/shorts/abc123") == "youtube"
+    assert classify_url("https://www.youtube.com/live/abc123") == "youtube"
+    assert classify_url("https://www.youtube.com/@intro-to-robotics") == "other"
+    assert classify_url("https://www.youtube.com/playlist?list=PL12345") == "other"
     assert classify_url("https://arxiv.org/pdf/2501.00001.pdf") == "pdf"
     assert classify_url("https://x.com/user/status/123") == "x_post"
     assert classify_url("https://martinfowler.com/articles/patterns.html") == "article"

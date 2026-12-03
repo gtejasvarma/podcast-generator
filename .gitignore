@@ -20,6 +20,8 @@ master_token.json
 data/
 output/
 *.db
+*.db.downloading
+*.db.snapshot
 *.sqlite
 *.sqlite3
 *.m4a

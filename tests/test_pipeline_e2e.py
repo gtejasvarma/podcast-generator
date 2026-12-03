@@ -65,3 +65,18 @@ async def test_full_pipeline_sync_generate_publish_and_dedup(tmp_path):
     assert result2.sync.inserted == 0
     assert result2.episode is None
     assert result2.skipped_reason is not None
+
+
+def test_display_url_redacts_token_in_ci(monkeypatch):
+    from podcast_generator.cli import _display_url
+
+    url = "https://pub-demo.r2.dev/feeds/super-secret-token-123/feed.xml"
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("CI", raising=False)
+    assert _display_url(url, "super-secret-token-123") == url
+
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert (
+        _display_url(url, "super-secret-token-123")
+        == "https://pub-demo.r2.dev/feeds/<redacted>/feed.xml"
+    )

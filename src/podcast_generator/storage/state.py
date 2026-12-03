@@ -14,6 +14,7 @@ from podcast_generator.models import (
     Episode,
     ExtractedLink,
     OAuthToken,
+    utc_now,
 )
 
 
@@ -207,7 +208,7 @@ class StateStore:
             text=row["text"],
             url=row["url"],
             created_at=_iso_to_dt(row["created_at"]),
-            bookmarked_at=_iso_to_dt(row["bookmarked_at"]) or datetime.utcnow(),
+            bookmarked_at=_iso_to_dt(row["bookmarked_at"]) or utc_now(),
             quoted_text=row["quoted_text"],
             quoted_author=row["quoted_author"],
             quoted_url=row["quoted_url"],
