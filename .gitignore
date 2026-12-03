@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+
+# Secrets & local config
+.env
+config.yaml
+*.token.json
+storage_state.json
+master_token.json
+
+# Local runtime state & generated media
+data/
+output/
+*.db
+*.db.downloading
+*.db.snapshot
+*.sqlite
+*.sqlite3
+*.m4a
+*.mp3
+*.mp4
+*.wav
+
+# OS / Editors
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,63 @@
+# Copy this file to config.yaml and customize as needed.
+# Secrets (API keys, tokens) should go in .env, not here.
+
+data_dir: ./data
+output_dir: ./output
+
+twitter:
+  # Max bookmarks to inspect per sync run (paginated in batches of up to 100)
+  max_bookmarks_per_sync: 50
+  # Optional: only pull bookmarks from a specific X Bookmark Folder ID (leave empty for all bookmarks)
+  folder_id: null
+
+enrichment:
+  # Fetch full article text for links shared in bookmarked tweets
+  fetch_linked_articles: true
+  # Max characters extracted per linked article so one giant page doesn't drown out other bookmarks
+  max_article_chars: 12000
+  # HTTP timeout in seconds when fetching linked web pages
+  http_timeout_seconds: 15.0
+  # Max concurrent article fetches
+  max_concurrency: 5
+  # Also attach linked YouTube URLs directly to NotebookLM (NotebookLM parses transcripts natively)
+  attach_youtube_urls: true
+
+notebooklm:
+  # Audio overview format: deep_dive | brief | critique | debate
+  audio_format: deep_dive
+  # Audio length: short | default | long
+  audio_length: default
+  # Language BCP-47 code
+  language: en
+  # Custom host instructions tailored for your commute
+  instructions: >-
+    Create an engaging, insightful morning commute podcast covering these saved bookmarks.
+    Group related ideas into cohesive themes instead of reading tweets one by one.
+    Highlight concrete takeaways, counterintuitive insights, and why each topic matters.
+    Keep the pacing crisp, conversational, and informative.
+  # Max wait time (seconds) for NotebookLM to finish generating the audio overview
+  generation_timeout_seconds: 1200
+  # Keep the NotebookLM notebook after downloading audio (set false to auto-delete)
+  keep_notebook: true
+  # Minimum number of new bookmarks required before generating an episode
+  min_bookmarks_per_episode: 1
+  # Maximum bookmarks bundled into a single episode (older unprocessed ones carry over to next episode)
+  max_bookmarks_per_episode: 15
+
+podcast:
+  title: "Morning Commute — X Bookmarks Digest"
+  description: "Private AI-generated podcast synthesized from my saved Twitter/X bookmarks via NotebookLM."
+  author: "Personal Commute Feed"
+  email: "podcast@example.com"
+  language: "en-us"
+  category: "Technology"
+  # Optional square cover art URL (1400x1400 - 3000x3000 JPG/PNG recommended by Apple Podcasts)
+  image_url: null
+  explicit: false
+
+publisher:
+  # Backend: "local" (writes static feed + audio to output_dir, servable via `podcast-gen serve`)
+  # or "s3" (also uploads to Cloudflare R2 / AWS S3 bucket configured via S3_* env vars)
+  backend: local
+  # Prefix inside S3/R2 bucket (optional)
+  s3_prefix: ""

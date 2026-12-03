@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "podcast-generator"
+version = "0.1.0"
+description = "Turn your Twitter/X bookmarks into a daily commute podcast using NotebookLM and a private RSS feed."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "click>=8.1.0",
+    "httpx>=0.28.0",
+    "mutagen>=1.47.0",
+    "notebooklm-py[headless]>=0.8.6",
+    "pydantic>=2.10.0",
+    "python-dotenv>=1.0.0",
+    "pyyaml>=6.0.2",
+    "rich>=13.9.0",
+    "trafilatura>=2.0.0",
+]
+
+[project.optional-dependencies]
+browser = [
+    "notebooklm-py[browser]>=0.8.6",
+]
+s3 = [
+    "boto3>=1.35.0",
+]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "respx>=0.22.0",
+]
+
+[project.scripts]
+podcast-gen = "podcast_generator.cli:cli"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/podcast_generator"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
