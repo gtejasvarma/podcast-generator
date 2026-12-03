@@ -162,12 +162,39 @@ It sets up `.venv`, installs Playwright Chromium, prompts for your `.env` values
    | `S3_ACCESS_KEY_ID` | Yes | R2 Access Key ID |
    | `S3_SECRET_ACCESS_KEY` | Yes | R2 Secret Access Key |
 
-4. Trigger a manual test run under **Actions → Daily Commute Podcast (6:00 AM PT) → Run workflow**.
-5. Subscribe in your podcast app using your private RSS URL:
-   ```text
-   https://<PODCAST_BASE_URL>/feeds/<PODCAST_FEED_TOKEN>/feed.xml
-   ```
-   A companion web player is also available at `https://<PODCAST_BASE_URL>/feeds/<PODCAST_FEED_TOKEN>/index.html`.
+4. Trigger a manual test run under **Actions → Daily Commute Podcast (6:00 AM PT) → Run workflow** and confirm it completes with a green check.
+5. Follow [Subscribe in Your Favorite Podcast Player](#subscribe-in-your-favorite-podcast-player) below to add your private feed to your phone.
+
+---
+
+## Subscribe in Your Favorite Podcast Player
+
+After setup and your first test run succeed, grab your private RSS feed URL locally at any time with:
+
+```bash
+.venv/bin/podcast-gen status
+```
+
+Your private URLs follow this format:
+- **Private RSS Feed**: `https://<PODCAST_BASE_URL>/feeds/<PODCAST_FEED_TOKEN>/feed.xml`
+- **Companion Web Player**: `https://<PODCAST_BASE_URL>/feeds/<PODCAST_FEED_TOKEN>/index.html`
+
+> **Tip:** Treat your feed URL like a private link — anyone with the URL can listen, so keep `PODCAST_FEED_TOKEN` out of public posts or screenshots.
+
+### Add to Your Player
+
+| Podcast App | How to Subscribe |
+| --- | --- |
+| **Apple Podcasts** *(iPhone / iPad)* | Open Apple Podcasts → **Library** → tap **`⋯`** (top-right) → **Follow a Show by URL…** → paste your RSS URL → **Follow** |
+| **Apple Podcasts** *(Mac)* | Open Apple Podcasts → menu bar **File → Follow a Show by URL…** (`⇧⌘U`) → paste your RSS URL → **Follow** |
+| **Pocket Casts** *(iOS / Android / Web)* | Tap **Discover** (magnifying glass) → paste your RSS URL directly into the search bar → **Search** → open the show → **Subscribe** |
+| **Overcast** *(iOS)* | Tap **`+`** (top-right) → **Add URL** → paste your RSS URL → **Add** |
+| **YouTube Music** *(iOS / Android / Web)* | Go to **Library → Podcasts → Add podcast → Add a podcast by RSS feed** → paste your RSS URL → **Add** |
+| **AntennaPod** *(Android)* | Tap **`+ Add Podcast`** → **Add Podcast by RSS Address** → paste your RSS URL → **Confirm** → **Subscribe** |
+| **Castro** *(iOS)* | Tap **Discover** → paste your RSS URL into search → select the feed → **Subscribe** |
+| **Any Browser** *(No app needed)* | Open `https://<PODCAST_BASE_URL>/feeds/<PODCAST_FEED_TOKEN>/index.html` to play episodes directly with full show notes and links |
+
+> **Note on Spotify:** Spotify does not support subscribing to arbitrary private RSS URLs. Use one of the apps above (or the built-in web player) to listen.
 
 ---
 

@@ -5,7 +5,7 @@ description: End-to-end interactive setup for podcast-generator (local or automa
 
 # Setup `podcast-generator`
 
-Follow the full playbook in `docs/AGENT_SETUP.md` from Phase 0 through Phase 5.
+Follow the full playbook in `docs/AGENT_SETUP.md` from Phase 0 through Phase 6.
 
 ## Summary of Phases
 1. **Phase 0**: Check local tooling (`python3`, `uv`, `gh`, `git`), detect whether browser-control tools are available, and ask the user for deployment mode (local vs. daily cloud), schedule/timezone, and podcast preferences.
@@ -14,6 +14,7 @@ Follow the full playbook in `docs/AGENT_SETUP.md` from Phase 0 through Phase 5.
 4. **Phase 3 (Cloudflare R2 — Cloud Mode)**: If browser-capable, open `https://dash.cloudflare.com/?to=/:account/r2/overview`, create two separate buckets (`podcast-feed` with public `r2.dev` enabled; `podcast-state` with public access OFF), create a scoped Object Read & Write API token, and write `PODCAST_BASE_URL`, `S3_BUCKET`, `S3_STATE_BUCKET`, `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY` directly to `.env`.
 5. **Phase 4 (Auth)**: Complete `podcast-gen auth twitter`, run `podcast-gen state push` (cloud mode), and complete `podcast-gen auth notebooklm --master-token --account <email>` (pausing for Google sign-in/2FA).
 6. **Phase 5 (Secrets & Verify)**: Upload all GitHub Actions Secrets without echoing values using `./scripts/push-github-secrets.sh`, trigger a test `daily-podcast.yml` run, and confirm success.
+7. **Phase 6 (Subscribe in Podcast Player)**: Once setup and the test run succeed, show the user how to run `.venv/bin/podcast-gen status` locally to copy their private RSS feed URL and provide clear app-by-app subscribe steps (Apple Podcasts, Pocket Casts, Overcast, YouTube Music, AntennaPod, Castro, web player, plus note that Spotify doesn't support private RSS URLs).
 
 ## Security Rules
 - Never echo secrets into stdout or chat.

@@ -170,15 +170,38 @@ Walk the user through creating the two buckets and the scoped R2 API Token in th
    gh workflow run daily-podcast.yml
    ```
    (Or trigger via browser under **Actions → Daily Commute Podcast → Run workflow**.) Wait for the run to complete and confirm `conclusion == "success"`.
-4. **Deliver the subscribe instructions**:
-   - Remind the user how to subscribe in Apple Podcasts (*Library → ⋯ → Follow a Show by URL*), Pocket Casts, or Overcast using their private feed URL (they can view it locally anytime via `.venv/bin/podcast-gen status` without exposing it in chat logs).
+4. **Proceed to Phase 6** to give the user clear instructions for adding the podcast to their favorite player.
 
 ### Local-Only Mode
 1. Run an end-to-end test:
    ```bash
    .venv/bin/podcast-gen run
    ```
-2. Show the user how to start the local server (`podcast-gen serve`) and inspect status (`podcast-gen status`).
+2. Show the user how to start the local server (`podcast-gen serve`) and inspect status (`podcast-gen status`), then proceed to **Phase 6**.
+
+---
+
+## Phase 6 — Subscribe in Your Favorite Podcast Player
+
+Once setup and the first test run succeed, **always present clear, copy-pasteable subscribe instructions** to the user:
+
+1. **Tell the user how to get their private RSS URL locally** (remember: do **not** echo the real `PODCAST_FEED_TOKEN` into shared/public chat logs):
+   ```bash
+   .venv/bin/podcast-gen status
+   ```
+   Copy the printed **Feed URL** (`https://<PODCAST_BASE_URL>/feeds/<PODCAST_FEED_TOKEN>/feed.xml`).
+   *(Tip: In Cloud mode, you can also open `https://<PODCAST_BASE_URL>/feeds/<PODCAST_FEED_TOKEN>/index.html` in any browser to listen immediately and copy the RSS link straight from your phone.)*
+
+2. **Share the exact steps for major podcast players**:
+   - **Apple Podcasts (iPhone / iPad)**: Open **Apple Podcasts** → tap **Library** → tap **`⋯`** (top-right) → **Follow a Show by URL…** → paste the private RSS URL → tap **Follow**.
+   - **Apple Podcasts (Mac)**: Open **Apple Podcasts** → menu bar **File → Follow a Show by URL…** (`⇧⌘U`) → paste the URL → click **Follow**.
+   - **Pocket Casts (iOS / Android / Web)**: Tap **Discover** (magnifying glass) → paste the private RSS URL into the search bar → press **Search** → open the show → tap **Subscribe**.
+   - **Overcast (iOS)**: Tap **`+`** (top-right) → **Add URL** → paste the private RSS URL → tap **Add**.
+   - **YouTube Music (iOS / Android / Web)**: Open **Library → Podcasts → Add podcast → Add a podcast by RSS feed** → paste the private RSS URL → **Add**.
+   - **AntennaPod (Android)**: Tap **`+ Add Podcast`** → **Add Podcast by RSS Address** → paste the URL → **Confirm** → **Subscribe**.
+   - **Castro (iOS)**: Tap **Discover** → paste the private RSS URL into search → select the feed → **Subscribe**.
+   - **Any Web Browser**: Open `https://<PODCAST_BASE_URL>/feeds/<PODCAST_FEED_TOKEN>/index.html` for an instant web player + full show notes.
+   - **Note on Spotify**: Spotify does not support subscribing to arbitrary private RSS URLs. Recommend one of the apps above (or the built-in web player) instead.
 
 ---
 
@@ -189,4 +212,4 @@ Walk the user through creating the two buckets and the scoped R2 API Token in th
 - [ ] `S3_BUCKET != S3_STATE_BUCKET` and `S3_STATE_BUCKET` has public access disabled *(Cloud mode)*
 - [ ] X OAuth token is valid (`podcast-gen status`) and pushed to private R2 state bucket *(Cloud mode)*
 - [ ] NotebookLM auth check passes (`podcast-gen auth notebooklm --check`)
-- [ ] First live run succeeded and the user knows how to subscribe to their private RSS feed
+- [ ] First live run succeeded and the user received clear app-by-app subscribe instructions for their podcast player
