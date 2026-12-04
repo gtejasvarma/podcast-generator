@@ -152,3 +152,26 @@ async def test_notebooklm_generator_raises_on_failed_artifact(tmp_path):
 
     with pytest.raises(NotebookLMGenerationError, match="Quota exceeded"):
         await gen.generate(digest, tmp_path / "ep-fail.m4a")
+
+
+@pytest.mark.asyncio
+async def test_notebooklm_generator_uses_digest_overrides_in_auto_mode(tmp_path):
+    fake_client = _FakeNotebookLMClient(should_succeed=True)
+    cfg = NotebookLMConfig(audio_format="auto", audio_length="auto", keep_notebook=True)
+    gen = NotebookLMGenerator(cfg, client_factory=lambda **kw: fake_client)
+    digest = DigestDocument(
+        episode_id="ep-auto",
+        title="Critique of AI UX",
+        bookmark_ids=["1"],
+        markdown_content="# Critique",
+        show_notes_html="<p>Notes</p>",
+        show_notes_text="Notes",
+        audio_format="critique",
+        audio_length="long",
+        instructions="Walk through how Shreyas Doshi and Ami Vora would critique this.",
+    )
+
+    await gen.generate(digest, tmp_path / "ep-auto.m4a")
+    gen_call = [c for c in fake_client.calls if c[0] == "generate_audio"][0]
+    assert gen_call[3] == AudioFormat.CRITIQUE
+    assert gen_call[4] == AudioLength.LONG

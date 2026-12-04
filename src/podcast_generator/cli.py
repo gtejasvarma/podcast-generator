@@ -217,7 +217,13 @@ def sync_cmd(ctx: click.Context, source_file: Path | None, max_items: int | None
 @click.option("--max-bookmarks", type=int, default=None, help="Max pending bookmarks to include.")
 @click.option("--min-bookmarks", type=int, default=None, help="Min pending bookmarks required.")
 @click.option("--skip-enrichment", is_flag=True, help="Skip fetching linked article bodies.")
-@click.option("--dry-run", is_flag=True, help="Compile digest Markdown without calling NotebookLM.")
+@click.option("--no-plan", is_flag=True, help="Disable theme clustering/splitting; build a single flat episode.")
+@click.option("--dry-run", is_flag=True, help="Compile digest Markdown without generating audio.")
+@click.option(
+    "--with-planner",
+    is_flag=True,
+    help="With --dry-run, run the live NotebookLM theme planner to inspect themes, thinkers, and formats.",
+)
 @click.pass_context
 def generate_cmd(
     ctx: click.Context,
@@ -225,31 +231,44 @@ def generate_cmd(
     max_bookmarks: int | None,
     min_bookmarks: int | None,
     skip_enrichment: bool,
+    no_plan: bool,
     dry_run: bool,
+    with_planner: bool,
 ) -> None:
-    """Compile pending bookmarks and generate a podcast episode via NotebookLM."""
+    """Compile pending bookmarks into themed digests and generate podcast episode(s) via NotebookLM."""
     cfg = _load(ctx)
     pipeline = PodcastPipeline(cfg)
-    digest, episode, reason = asyncio.run(
-        pipeline.generate_episode(
+    digests, episodes, _, _, reason, errors = asyncio.run(
+        pipeline.generate_episodes(
             title=title,
             max_bookmarks=max_bookmarks,
             min_bookmarks=min_bookmarks,
             skip_enrichment=skip_enrichment,
             dry_run=dry_run,
+            use_planner=False if no_plan else None,
+            plan_in_dry_run=with_planner,
         )
     )
-    if episode is None:
+    if not episodes:
         console.print(f"[yellow]{reason}[/yellow]")
-        if digest is not None:
-            console.print(f"Digest saved to: {cfg.digests_dir / f'{digest.episode_id}.md'}")
+        for digest in digests:
+            fmt = f" ({digest.audio_format}/{digest.audio_length})" if digest.audio_format else ""
+            console.print(
+                f"  Digest{fmt}: {digest.title} -> {cfg.digests_dir / f'{digest.episode_id}.md'}"
+            )
         return
 
-    console.print(
-        f"[green]Episode generated:[/green] {episode.title}\n"
-        f"  Audio: {episode.audio_local_path} ({format_itunes_duration(episode.duration_seconds)})\n"
-        f"  Bookmarks included: {len(episode.bookmark_ids)}"
-    )
+    digests_by_id = {d.episode_id: d for d in digests}
+    for ep in episodes:
+        d = digests_by_id.get(ep.id)
+        fmt_info = f" ({d.audio_format}/{d.audio_length})" if d and d.audio_format else ""
+        console.print(
+            f"[green]Episode generated:[/green] {ep.title}{fmt_info}\n"
+            f"  Audio: {ep.audio_local_path} ({format_itunes_duration(ep.duration_seconds)})\n"
+            f"  Bookmarks included: {len(ep.bookmark_ids)}"
+        )
+    for err in errors:
+        console.print(f"[yellow]Warning:[/yellow] {err}")
 
 
 @cli.command("publish")
@@ -274,11 +293,17 @@ def publish_cmd(ctx: click.Context) -> None:
 )
 @click.option("--title", default=None, help="Custom episode title.")
 @click.option("--max-sync", type=int, default=None, help="Max new bookmarks to fetch.")
-@click.option("--max-bookmarks", type=int, default=None, help="Max bookmarks per episode.")
+@click.option("--max-bookmarks", type=int, default=None, help="Max pending bookmarks to process.")
 @click.option("--min-bookmarks", type=int, default=None, help="Min bookmarks required.")
 @click.option("--skip-sync", is_flag=True, help="Skip fetching new bookmarks; use pending queue.")
 @click.option("--skip-enrichment", is_flag=True, help="Skip fetching linked article bodies.")
-@click.option("--dry-run", is_flag=True, help="Sync & compile digest without calling NotebookLM.")
+@click.option("--no-plan", is_flag=True, help="Disable theme clustering/splitting; build a single flat episode.")
+@click.option("--dry-run", is_flag=True, help="Sync & compile digest(s) without generating audio.")
+@click.option(
+    "--with-planner",
+    is_flag=True,
+    help="With --dry-run, run the live NotebookLM theme planner to inspect themes, thinkers, and formats.",
+)
 @click.option(
     "--sync-state",
     is_flag=True,
@@ -294,10 +319,12 @@ def run_cmd(
     min_bookmarks: int | None,
     skip_sync: bool,
     skip_enrichment: bool,
+    no_plan: bool,
     dry_run: bool,
+    with_planner: bool,
     sync_state: bool,
 ) -> None:
-    """Run the full pipeline: Sync -> Enrich -> Generate (NotebookLM) -> Publish RSS."""
+    """Run the full pipeline: Sync -> Enrich -> Plan Themes -> Generate (NotebookLM) -> Publish RSS."""
     cfg = _load(ctx)
     state_sync = S3StateSync(cfg) if sync_state else None
     if state_sync is not None:
@@ -323,6 +350,8 @@ def run_cmd(
                 skip_sync=skip_sync,
                 skip_enrichment=skip_enrichment,
                 dry_run=dry_run,
+                use_planner=False if no_plan else None,
+                plan_in_dry_run=with_planner,
             )
         )
     finally:
@@ -336,19 +365,37 @@ def run_cmd(
             f"[cyan]Synced:[/cyan] fetched={result.sync.fetched}, "
             f"new={result.sync.inserted}, existing={result.sync.skipped_existing}"
         )
-    if result.episode is None:
+    if not result.episodes:
         console.print(f"[yellow]{result.skipped_reason}[/yellow]")
-        if result.digest:
-            console.print(f"Digest saved to: {cfg.digests_dir / f'{result.digest.episode_id}.md'}")
+        for digest in result.digests:
+            fmt = f" ({digest.audio_format}/{digest.audio_length})" if digest.audio_format else ""
+            console.print(
+                f"  Digest{fmt}: {digest.title} -> {cfg.digests_dir / f'{digest.episode_id}.md'}"
+            )
         return
 
-    console.print(
-        f"[green]Episode published![/green]\n"
-        f"  Title:    {result.episode.title}\n"
-        f"  Duration: {format_itunes_duration(result.episode.duration_seconds)}\n"
-        f"  Audio:    {_display_url(result.episode.audio_url, cfg.podcast.feed_token)}\n"
-        f"  RSS Feed: {_display_url(result.feed_url, cfg.podcast.feed_token)}"
-    )
+    digests_by_id = {d.episode_id: d for d in result.digests}
+    console.print(f"[green]Published {len(result.episodes)} episode(s)![/green]")
+    for idx, ep in enumerate(result.episodes, start=1):
+        d = digests_by_id.get(ep.id)
+        fmt_info = f" ({d.audio_format}/{d.audio_length})" if d and d.audio_format else ""
+        themes_str = (
+            ", ".join(t.name for t in d.themes)
+            if d and d.themes
+            else ""
+        )
+        lines = [
+            f"  {idx}. {ep.title}{fmt_info}",
+            f"     Duration:  {format_itunes_duration(ep.duration_seconds)} ({len(ep.bookmark_ids)} bookmarks)",
+        ]
+        if themes_str:
+            lines.append(f"     Themes:    {themes_str}")
+        lines.append(f"     Audio:     {_display_url(ep.audio_url, cfg.podcast.feed_token)}")
+        console.print("\n".join(lines))
+
+    console.print(f"  RSS Feed: {_display_url(result.feed_url, cfg.podcast.feed_token)}")
+    for err in result.errors:
+        console.print(f"[yellow]Warning:[/yellow] {err}")
 
 
 @cli.group("state")

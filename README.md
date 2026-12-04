@@ -9,17 +9,18 @@ Every day (or on demand), `podcast-generator` pulls your newly saved bookmarks v
 ## What It Does
 
 ```text
-X API v2 Bookmarks ─▶ SQLite State Store ─▶ Link & Article Enricher ─▶ Google NotebookLM ─▶ Private Podcast RSS
- (OAuth 2.0 PKCE)      (dedup + queue)      (trafilatura + YouTube)    (Audio Overview)     (Local or R2 / S3)
+X API v2 Bookmarks ─▶ SQLite State Store ─▶ Link Enricher ─▶ Editorial Theme Planner ─▶ Google NotebookLM ─▶ Private Podcast RSS
+ (OAuth 2.0 PKCE)      (dedup + queue)      (trafilatura)    (themes + splits + lens)    (1..5 episodes)      (Local or R2 / S3)
 ```
 
-Each run executes five stages:
+Each run executes six stages:
 
 1. **Sync (`sources/twitter.py`)** — Fetches new bookmarks newest-first from the official X API v2 using OAuth 2.0 PKCE (with automatic refresh-token rotation). Expands long-form `note_tweet` posts and quoted tweets, and stops paginating as soon as it reaches a previously seen bookmark ID to minimize API credits.
 2. **Deduplicate & Queue (`storage/state.py`)** — Stores bookmarks, episodes, and OAuth tokens in a local SQLite database (`data/state.db`). Each bookmark tracks an explicit status (`pending`, `included`, `skipped`, `archived`) so nothing is processed twice and excess bookmarks roll over cleanly to future episodes.
-3. **Enrich & Compile Digest (`enrichment/`)** — Concurrently fetches linked web articles and extracts clean article text via `trafilatura`. Individual YouTube video links are passed directly to NotebookLM so it can ingest transcripts natively. Everything is compiled into a structured Markdown digest (saved to `data/digests/`) plus plain-text and HTML show notes.
-4. **Generate Audio (`generators/notebooklm.py`)** — Uses [`notebooklm-py`](https://github.com/teng-lin/notebooklm-py) to create a NotebookLM notebook, upload the digest and linked YouTube videos, trigger an Audio Overview (`deep_dive`, `brief`, `critique`, or `debate`), wait for completion, and download the resulting `.m4a` audio file.
-5. **Publish Private RSS (`delivery/`)** — Generates an Apple Podcasts / Pocket Casts / Overcast compatible RSS 2.0 feed (`feed.xml`) and companion web player (`index.html`) under an unguessable secret path (`/feeds/<PODCAST_FEED_TOKEN>/feed.xml`). Marks the feed with `<itunes:block>yes</itunes:block>`, `<googleplay:block>yes</googleplay:block>`, and `<podcast:locked>yes</podcast:locked>` so podcast directories do not index it. Publishes either to a local folder (servable via `podcast-gen serve` with HTTP byte-range support) or to Cloudflare R2 / AWS S3.
+3. **Enrich (`enrichment/extractor.py`)** — Concurrently fetches linked web articles and extracts clean article text via `trafilatura`. Individual YouTube video links are passed directly to NotebookLM so it can ingest transcripts natively.
+4. **Editorial Theme Planning & Multi-Episode Splitting (`enrichment/planner.py`, `enrichment/digest.py`)** — Uses NotebookLM chat on a temporary triage notebook (zero extra API keys!) to discover organic themes from what authors are saying today, decide whether to produce 1 episode or split into up to 5 focused episodes, pick the ideal NotebookLM format (`deep_dive`, `critique`, `debate`, or `brief`) and length (`long` / `default` / `short`) per episode, and route leftover 1-offs into a closing *Quick Signals & Wildcards* segment. For PM-relevant themes, it pairs each theme with 1–2 elite product thinkers (e.g., Shreyas Doshi, Paul Graham, Ami Vora, Gibson Biddle, Nikhil Vora, Marty Cagan, Rory Sutherland, Elena Verna, Ron Kohavi, and more) and builds a bespoke host prompt walking through their reasoning, customer behavior observations, and product/UX decisions. Non-PM themes are explored authentically on their own terms.
+5. **Generate Audio (`generators/notebooklm.py`)** — Uses [`notebooklm-py`](https://github.com/teng-lin/notebooklm-py) to create a NotebookLM notebook per planned episode, upload the theme-structured digest and linked YouTube videos, generate each Audio Overview with its tailored format/length/instructions, and download the `.m4a` audio file.
+6. **Publish Private RSS Incrementally (`delivery/`)** — Saves and publishes each episode immediately upon completion to an Apple Podcasts / Pocket Casts / Overcast compatible RSS 2.0 feed (`feed.xml`) with theme-grouped show notes and a companion web player (`index.html`) behind an unguessable secret path (`/feeds/<PODCAST_FEED_TOKEN>/feed.xml`). Marks the feed with `<itunes:block>yes</itunes:block>`, `<googleplay:block>yes</googleplay:block>`, and `<podcast:locked>yes</podcast:locked>`.
 
 ---
 
@@ -204,7 +205,8 @@ Copy `config.example.yaml` to `config.yaml` (created automatically by `podcast-g
 
 - **`twitter`**: `max_bookmarks_per_sync` (default `50`), optional `folder_id` to sync a specific X Bookmark Folder.
 - **`enrichment`**: toggle `fetch_linked_articles`, set `max_article_chars` (default `12000`), `max_concurrency`, and `attach_youtube_urls`.
-- **`notebooklm`**: customize `audio_format` (`deep_dive`, `brief`, `critique`, `debate`), `audio_length` (`short`, `default`, `long`), `language`, host `instructions`, `keep_notebook`, and `min_bookmarks_per_episode` / `max_bookmarks_per_episode` (default `1`–`15`).
+- **`editorial`**: toggle `enabled` (default `true`), set `persona` (default `"Product Manager"`), `focus_pillars` (`product_sense`, `metrics`, `behavioral`, `leadership`), `max_episodes_per_run` (default `5`), `max_bookmarks_per_run` (default `30`), `include_wildcards_segment` (default `true`), and customize the `thinkers` roster.
+- **`notebooklm`**: customize `audio_format` (`auto` | `deep_dive` | `brief` | `critique` | `debate`), `audio_length` (`auto` | `short` | `default` | `long`), `language`, fallback host `instructions`, `keep_notebook`, and `min_bookmarks_per_episode` / `max_bookmarks_per_episode`.
 - **`podcast`**: feed `title`, `description`, `author`, `email`, `category`, optional `image_url` cover art, and `explicit` flag.
 - **`publisher`**: `backend` (`local` or `s3`) and optional `s3_prefix`.
 - **Schedule / Timezone**: edit the `cron` triggers and `ZoneInfo("America/Los_Angeles")` guard in [`.github/workflows/daily-podcast.yml`](.github/workflows/daily-podcast.yml).
@@ -220,9 +222,9 @@ Copy `config.example.yaml` to `config.yaml` (created automatically by `podcast-g
 | `podcast-gen auth notebooklm` | Authenticate NotebookLM (`--master-token --account EMAIL` for CI, `--check` to verify) |
 | `podcast-gen state pull \| push` | Sync `data/state.db` with your private R2/S3 state bucket |
 | `podcast-gen sync` | Fetch new bookmarks from X (or `--source-file path.json`) |
-| `podcast-gen generate` | Compile digest and generate an Audio Overview (`--dry-run` skips NotebookLM) |
+| `podcast-gen generate` | Plan themes, compile digests, and generate episode(s) (`--dry-run`, `--with-planner`, `--no-plan`) |
 | `podcast-gen publish` | Regenerate and publish `feed.xml` and `index.html` |
-| `podcast-gen run` | Run `sync → enrich → generate → publish` (pass `--sync-state` for stateless CI) |
+| `podcast-gen run` | Run `sync → enrich → plan themes → generate → publish` (pass `--sync-state` for stateless CI) |
 | `podcast-gen serve` | Serve local `output/` over HTTP with byte-range seeking and directory listing disabled |
 | `podcast-gen status` | Inspect pending bookmark queue, X auth state, and episode history |
 

@@ -57,8 +57,14 @@ class NotebookLMGenerator:
         elif self.config.profile:
             client_kwargs["profile"] = self.config.profile
 
-        audio_format = FORMAT_MAP[self.config.audio_format]
-        audio_length = LENGTH_MAP[self.config.audio_length]
+        cfg_format = "deep_dive" if self.config.audio_format == "auto" else self.config.audio_format
+        cfg_length = "long" if self.config.audio_length == "auto" else self.config.audio_length
+        effective_format = digest.audio_format or cfg_format
+        effective_length = digest.audio_length or cfg_length
+        effective_instructions = digest.instructions or self.config.instructions
+
+        audio_format = FORMAT_MAP[effective_format]
+        audio_length = LENGTH_MAP[effective_length]
 
         async with self._client_factory(**client_kwargs) as client:
             notebook = await client.notebooks.create(title=digest.title)
@@ -100,15 +106,17 @@ class NotebookLMGenerator:
                     notebook_id,
                     source_ids=source_ids,
                     language=self.config.language,
-                    instructions=self.config.instructions,
+                    instructions=effective_instructions,
                     audio_format=audio_format,
                     audio_length=audio_length,
                 )
                 task_id = gen_status.task_id
                 logger.info(
-                    "Started NotebookLM Audio Overview task %s in notebook %s",
+                    "Started NotebookLM Audio Overview task %s in notebook %s (format=%s, length=%s)",
                     task_id,
                     notebook_id,
+                    effective_format,
+                    effective_length,
                 )
 
                 # 4. Poll until generation finishes

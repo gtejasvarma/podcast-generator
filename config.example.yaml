@@ -22,26 +22,54 @@ enrichment:
   # Also attach linked YouTube URLs directly to NotebookLM (NotebookLM parses transcripts natively)
   attach_youtube_urls: true
 
+editorial:
+  # Use NotebookLM chat to cluster pending bookmarks into natural themes, split into multiple
+  # focused episodes when warranted, pick NotebookLM format/length per episode, and walk through
+  # world-class product thinkers' mental models.
+  enabled: true
+  persona: "Product Manager"
+  focus_pillars:
+    - product_sense
+    - metrics
+    - behavioral
+    - leadership
+  # Maximum episodes generated per run (overflow bookmarks stay queued for the next run)
+  max_episodes_per_run: 5
+  # Maximum pending bookmarks evaluated by the planner per run
+  max_bookmarks_per_run: 30
+  # Fold leftover 1-off bookmarks into a brisk 'Quick Signals & Wildcards' closing segment
+  include_wildcards_segment: true
+  # Optional: override the built-in thinker roster (default includes Shreyas Doshi, Paul Graham,
+  # Ami Vora, Gibson Biddle, Nikhil Vora, Marty Cagan, Julie Zhuo, Brian Chesky, Elena Verna,
+  # Ron Kohavi, Casey Winters, Lenny Rachitsky, Rory Sutherland, Daniel Kahneman, Nir Eyal,
+  # BJ Fogg, Claire Hughes Johnson, Gokul Rajaram, and Ben Horowitz).
+  # thinkers:
+  #   - name: "Shreyas Doshi"
+  #     pillars: ["product_sense", "leadership"]
+  #     mental_models: "High-agency framing, LNO leverage, pre-mortems, customer truth vs surface requests."
+
 notebooklm:
-  # Audio overview format: deep_dive | brief | critique | debate
-  audio_format: deep_dive
-  # Audio length: short | default | long
-  audio_length: default
+  # Audio overview format: auto | deep_dive | brief | critique | debate
+  # ("auto" lets the editorial planner choose the best format per episode)
+  audio_format: auto
+  # Audio length: auto | short | default | long
+  # ("auto" biases toward "long" for rich material so topics get the time they deserve)
+  audio_length: auto
   # Language BCP-47 code
   language: en
-  # Custom host instructions tailored for your commute
+  # Fallback host instructions (used only when editorial.enabled is false / --no-plan)
   instructions: >-
-    Create an engaging, insightful morning commute podcast covering these saved bookmarks.
-    Group related ideas into cohesive themes instead of reading tweets one by one.
-    Highlight concrete takeaways, counterintuitive insights, and why each topic matters.
-    Keep the pacing crisp, conversational, and informative.
-  # Max wait time (seconds) for NotebookLM to finish generating the audio overview
+    Create an extraordinarily insightful, surprising, and fun podcast for a Product Manager.
+    Synthesize themes deeply instead of reading tweets one by one. Highlight core insights,
+    surprising takeaways, customer behavior observations, product/UX decisions, and how products
+    are evolving. Give rich ideas the full depth and time they deserve.
+  # Max wait time (seconds) for NotebookLM to finish generating each audio overview
   generation_timeout_seconds: 1200
   # Keep the NotebookLM notebook after downloading audio (set false to auto-delete)
   keep_notebook: true
-  # Minimum number of new bookmarks required before generating an episode
+  # Minimum number of new bookmarks required before generating
   min_bookmarks_per_episode: 1
-  # Maximum bookmarks bundled into a single episode (older unprocessed ones carry over to next episode)
+  # Maximum bookmarks bundled into a single episode when editorial.enabled is false
   max_bookmarks_per_episode: 15
 
 podcast:

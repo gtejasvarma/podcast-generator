@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -64,6 +64,54 @@ class BookmarkItem(BaseModel):
     episode_id: str | None = None
 
 
+AudioFormatName = Literal["deep_dive", "brief", "critique", "debate"]
+AudioLengthName = Literal["short", "default", "long"]
+
+
+class ThemeGroup(BaseModel):
+    """A cohesive theme discovered across one or more bookmarks."""
+
+    name: str
+    core_thesis: str = ""
+    is_pm_relevant: bool = True
+    focus_pillars: list[str] = Field(default_factory=list)
+    featured_thinkers: list[str] = Field(default_factory=list)
+    bookmark_ids: list[str] = Field(default_factory=list)
+
+
+class PlannedEpisode(BaseModel):
+    """Editorial plan for a single focused podcast episode."""
+
+    title: str
+    audio_format: AudioFormatName = "deep_dive"
+    audio_length: AudioLengthName = "long"
+    format_rationale: str = ""
+    themes: list[ThemeGroup] = Field(default_factory=list)
+    wildcard_bookmark_ids: list[str] = Field(default_factory=list)
+
+    @property
+    def all_bookmark_ids(self) -> list[str]:
+        seen: set[str] = set()
+        ordered: list[str] = []
+        for theme in self.themes:
+            for bid in theme.bookmark_ids:
+                if bid not in seen:
+                    seen.add(bid)
+                    ordered.append(bid)
+        for bid in self.wildcard_bookmark_ids:
+            if bid not in seen:
+                seen.add(bid)
+                ordered.append(bid)
+        return ordered
+
+
+class EditorialPlan(BaseModel):
+    """Multi-episode theme plan produced by the editorial planner."""
+
+    episodes: list[PlannedEpisode] = Field(default_factory=list)
+    planner_notes: str = ""
+
+
 class DigestDocument(BaseModel):
     """Compiled source bundle fed into NotebookLM to produce one episode."""
 
@@ -75,6 +123,10 @@ class DigestDocument(BaseModel):
     show_notes_html: str
     show_notes_text: str
     youtube_urls: list[str] = Field(default_factory=list)
+    audio_format: AudioFormatName | None = None
+    audio_length: AudioLengthName | None = None
+    instructions: str | None = None
+    themes: list[ThemeGroup] = Field(default_factory=list)
 
 
 class GeneratedAudio(BaseModel):
