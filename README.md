@@ -238,7 +238,9 @@ Copy `config.example.yaml` to `config.yaml` (created automatically by `podcast-g
 ├── .agents/skills/
 │   └── setup-podcast-generator/   # Discoverable AI agent setup skill
 ├── docs/
-│   └── AGENT_SETUP.md             # Browser-enabled + CLI-fallback agent setup playbook
+│   ├── AGENT_SETUP.md             # Browser-enabled + CLI-fallback agent setup playbook
+│   ├── specs/                     # Product specs for every feature change
+│   └── decisions/                 # Decision log (ADRs: choices, alternatives, rationale)
 ├── .github/workflows/
 │   ├── ci.yml                     # Runs pytest on pushes and PRs
 │   └── daily-podcast.yml          # Scheduled daily pipeline (5:47 AM PT)
